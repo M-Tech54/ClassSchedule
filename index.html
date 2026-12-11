@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>جدول الحصص</title>
 <meta name="description" content="جدول حصص يومي وأسبوعي بالعربي: إضافة وحذف المواد وعدد حصصها لكل يوم، عرض الأسبوع كامل، وتصدير واستيراد نسخة احتياطية JSON.">
+<link rel="icon" type="image/svg+xml" href="schedule-icon.svg">
 <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   /* ===== 1. المتغيرات والألوان ===== */
@@ -62,7 +63,21 @@
 
   main.wide { max-width: 1120px; }
 
-  h1 { font-size: 1.6rem; margin-bottom: 14px; }
+  .app-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .app-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    flex-shrink: 0;
+  }
+
+  h1 { font-size: 1.6rem; margin: 0; }
   h2 { font-size: 1.15rem; }
 
   button, input, select {
@@ -316,7 +331,10 @@
 </head>
 <body>
 <main id="appMain">
-  <h1>جدول الحصص</h1>
+  <div class="app-title">
+    <img src="schedule-icon.svg" alt="" class="app-icon" width="34" height="34">
+    <h1>جدول الحصص</h1>
+  </div>
 
   <nav class="tabs" aria-label="التنقل الرئيسي">
     <button type="button" id="tabView">الجدول</button>
