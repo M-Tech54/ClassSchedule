@@ -681,8 +681,12 @@ $('importJsonFile').onchange = async () => {
     const prevDay = currentDay;
 
     items = cleaned;
+    const hasSaturdayItems = items.some(x => x.day === 0);
     if (parsed && !Array.isArray(parsed) && typeof parsed.saturday === 'boolean') {
-      $('sat').checked = parsed.saturday;
+      $('sat').checked = parsed.saturday || hasSaturdayItems;
+      saveSaturdayPref();
+    } else if (hasSaturdayItems) {
+      $('sat').checked = true;
       saveSaturdayPref();
     }
 
@@ -693,7 +697,8 @@ $('importJsonFile').onchange = async () => {
     applySaturday();
     setTab('view');
 
-    showToast('تم استيراد ' + items.length + ' مادة', () => {
+    const dayLabel = items.length ? ' (يتم عرض ' + DAYS[currentDay] + ')' : '';
+    showToast('تم استيراد ' + items.length + ' مادة' + dayLabel, () => {
       items = prevItems;
       $('sat').checked = prevSat;
       currentDay = prevDay;
