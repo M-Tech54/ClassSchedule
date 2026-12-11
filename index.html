@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>جدول الحصص</title>
+<meta name="description" content="جدول حصص يومي وأسبوعي بالعربي: إضافة وحذف المواد وعدد حصصها لكل يوم، عرض الأسبوع كامل، وتصدير واستيراد نسخة احتياطية JSON.">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ===== 1. المتغيرات والألوان ===== */
+  :root {
+    --bg: #f6f8fb;
+    --box: #ffffff;
+    --text: #17212f;
+    --muted: #5d6b7e;
+    --line: #d5dde8;
+    --blue: #1d4ed8;
+    --on-blue: #ffffff;
+    --red: #b42318;
+    --board: #1f5c4a;
+    --board-accent: #1f5c4a;
+    --chalk: #f4f7f2;
+    --wood: #b7834f;
+    --margin: #e08a8a;
+    color-scheme: light;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121821;
+      --box: #1b2330;
+      --text: #e8edf4;
+      --muted: #9aa8bb;
+      --line: #303c4e;
+      --blue: #7aa2ff;
+      --on-blue: #0d1626;
+      --red: #ff8a80;
+      --board-accent: #5fb89a;
+      color-scheme: dark;
+    }
+  }
+
+  /* ===== 2. الأساسيات والعناصر العامة ===== */
+  *, *::before, *::after { box-sizing: inherit; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+
+  body {
+    font-family: "Readex Pro", system-ui, "Segoe UI", Tahoma, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+
+  main {
+    max-width: 520px;
+    margin: auto;
+    padding: 16px 16px 96px;
+  }
+
+  main.wide { max-width: 1120px; }
+
+  h1 { font-size: 1.6rem; margin-bottom: 14px; }
+  h2 { font-size: 1.15rem; }
+
+  button, input, select {
+    font: inherit;
+    color: inherit;
+    min-height: 46px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--box);
+  }
+
+  button { cursor: pointer; transition: background-color .15s, border-color .15s; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+  label { display: block; margin-bottom: 14px; }
+  input, select { display: block; width: 100%; padding: 0 12px; margin-top: 4px; }
+
+  .primary {
+    width: 100%;
+    background: var(--board);
+    border-color: var(--board);
+    color: var(--chalk);
+    font-weight: 700;
+  }
+
+  /* ===== 3. التبويبات وشريط الأدوات ===== */
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-bottom: 2px solid var(--line);
+    margin-bottom: 16px;
+  }
+
+  .tabs button {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    border-bottom: 4px solid transparent;
+    margin-bottom: -2px;
+    font-size: .95rem;
+  }
+
+  .tabs button[aria-pressed="true"] {
+    color: var(--text);
+    border-bottom-color: var(--board-accent);
+    font-weight: 700;
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .opt {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  .opt input { width: 22px; min-height: 22px; margin: 0; }
+
+  .overview-btn { padding: 0 14px; font-size: .9rem; font-weight: 600; }
+  .overview-btn[aria-pressed="true"],
+  .days button[aria-pressed="true"] {
+    background: var(--board);
+    border-color: var(--board);
+    color: var(--chalk);
+    font-weight: 700;
+  }
+
+  /* ===== 4. أزرار الأيام والسبورة والكراسة ===== */
+  .days {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 4px;
+    margin-bottom: 16px;
+  }
+
+  .days button { padding: 0; font-size: .85rem; }
+
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background: var(--board);
+    color: var(--chalk);
+    border-bottom: 8px solid var(--wood);
+    border-radius: 10px 10px 4px 4px;
+    padding: 18px 16px;
+  }
+
+  .head h2 { font-size: 1.7rem; }
+
+  ul { list-style: none; }
+
+  li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 14px 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  li::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: -1px;
+    right: 2px;
+    width: 2px;
+    background: var(--margin);
+  }
+
+  .pips {
+    order: 1;
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .pips i {
+    width: 16px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--board-accent);
+  }
+
+  .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+  .count { color: var(--muted); white-space: nowrap; }
+  .del { color: var(--red); padding: 0 12px; }
+  .empty { color: var(--muted); text-align: center; padding: 32px 0; }
+
+  /* ===== 5. شبكة عرض الأسبوع كامل ===== */
+  #weekGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+
+  .day-col {
+    background: var(--box);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: transform .12s, box-shadow .12s;
+  }
+
+  .day-col:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .06);
+  }
+
+  .day-col-head {
+    background: var(--board);
+    color: var(--chalk);
+    border-bottom: 5px solid var(--wood);
+    padding: 10px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+
+  .day-col-head h3 { font-size: 1.05rem; }
+  .day-col-head span { font-size: .82rem; opacity: .92; white-space: nowrap; }
+
+  .day-col ul { padding: 4px 10px 8px; }
+  .day-col li { padding: 8px 10px 8px 0; font-size: .9rem; gap: 6px; }
+  .day-col li:last-child { border-bottom: 0; }
+  .day-col .pips i { width: 11px; height: 7px; }
+  .day-col .col-empty { color: var(--muted); font-size: .85rem; text-align: center; padding: 18px 8px; }
+
+  /* ===== 6. تبويب النسخة الاحتياطية والإضافة ===== */
+  .card-panel {
+    max-width: 480px;
+    margin: auto;
+    background: var(--box);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px;
+  }
+
+  .card-panel h2 { margin-bottom: 6px; }
+  .card-panel p { font-size: .9rem; color: var(--muted); margin-bottom: 16px; }
+
+  .backup-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .backup-actions button { padding: 0 12px; font-weight: 600; }
+
+  /* ===== 7. الإشعارات وتجاوب الشاشات ===== */
+  #toast {
+    position: fixed;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    left: 16px;
+    right: 16px;
+    max-width: 448px;
+    margin: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--box);
+    border: 1px solid var(--text);
+    border-radius: 8px;
+    z-index: 20;
+  }
+
+  #toast button { padding: 0 14px; }
+
+  @media (max-width: 420px) {
+    .days.six { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
+    .backup-actions { grid-template-columns: 1fr; }
+    #weekGrid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  }
+
+  @media (min-width: 700px) {
+    main { max-width: 760px; padding-top: 32px; }
+    main.wide { max-width: 1120px; }
+    #view {
+      display: grid;
+      grid-template-columns: 170px 1fr;
+      column-gap: 24px;
+      align-items: start;
+      align-content: start;
+    }
+    #view.overview-mode { display: block; }
+    .toolbar { grid-column: 1 / -1; }
+    .days { grid-column: 1; grid-row: 2 / span 3; grid-auto-flow: row; }
+    .days button { font-size: 1rem; }
+    .head, #list, #empty { grid-column: 2; min-width: 0; }
+  }
+</style>
+</head>
+<body>
+<main id="appMain">
+  <h1>جدول الحصص</h1>
+
+  <nav class="tabs" aria-label="التنقل الرئيسي">
+    <button type="button" id="tabView">الجدول</button>
+    <button type="button" id="tabAdd">إضافة مادة</button>
+    <button type="button" id="tabBackup">نسخة احتياطية</button>
+  </nav>
+
+  <!-- تبويب 1: عرض الجدول -->
+  <section id="view">
+    <div class="toolbar">
+      <label class="opt"><input type="checkbox" id="sat"> إظهار يوم السبت (اختياري)</label>
+      <button type="button" class="overview-btn" id="toggleWeek" aria-pressed="false">عرض الأسبوع كامل</button>
+    </div>
+
+    <div class="days" id="days"></div>
+
+    <div class="head" id="dayHead">
+      <h2 id="dayTitle"></h2>
+      <strong id="total"></strong>
+    </div>
+    <ul id="list"></ul>
+    <p class="empty" id="empty">مفيش مواد في اليوم ده. ضيف من تبويب «إضافة مادة».</p>
+
+    <div id="weekGrid" hidden></div>
+  </section>
+
+  <!-- تبويب 2: إضافة مادة -->
+  <form id="add" class="card-panel" hidden>
+    <label>اليوم <select id="day"></select></label>
+    <label>اسم المادة <input id="name" required maxlength="40" autocomplete="off" placeholder="مثال: رياضيات"></label>
+    <label>عدد الحصص <input id="count" type="number" inputmode="numeric" min="1" max="12" step="1" required placeholder="مثال: 2"></label>
+    <button class="primary">إضافة</button>
+  </form>
+
+  <!-- تبويب 3: النسخة الاحتياطية -->
+  <section id="backup" class="card-panel" hidden>
+    <h2>نسخة احتياطية (JSON)</h2>
+    <p>احفظ نسخة من جدولك على جهازك عشان ما يضيعش لو مسحت بيانات المتصفح، أو استعد جدولك على جهاز تاني.</p>
+    <div class="backup-actions">
+      <button type="button" class="primary" id="exportJson">تصدير JSON</button>
+      <button type="button" id="importJsonBtn">استيراد JSON</button>
+    </div>
+    <input type="file" id="importJsonFile" accept="application/json,.json" hidden>
+  </section>
+</main>
+
+<div id="toast" role="status" hidden>
+  <span id="msg"></span>
+  <button type="button" id="undo">تراجع</button>
+</div>
+
+<script>
+// ===== 1. الثوابت والحالة =====
+const DAYS = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'];
+const STORAGE_KEY = 'classSchedule';
+const SAT_STORAGE_KEY = STORAGE_KEY + 'Saturday';
+const $ = id => document.getElementById(id);
+
+let items = loadItems();
+$('sat').checked = loadSaturdayPref();
+
+const todayIndex = (new Date().getDay() + 1) % 7; // السبت = 0
+let currentDay = todayIndex <= 5 && (todayIndex > 0 || $('sat').checked) ? todayIndex : 1;
+let activeTab = 'view'; // 'view' | 'add' | 'backup'
+let weekOverview = false;
+let toastTimer = null;
+let undoCallback = null;
+
+// ===== 2. التخزين المحلي (LocalStorage) =====
+function loadItems() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    return Array.isArray(raw) ? raw : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveItems() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    return true;
+  } catch (e) {
+    showToast('المتصفح مش سامح بالحفظ');
+    return false;
+  }
+}
+
+function loadSaturdayPref() {
+  try {
+    return localStorage.getItem(SAT_STORAGE_KEY) === '1';
+  } catch (e) {
+    return false;
+  }
+}
+
+function saveSaturdayPref() {
+  try {
+    localStorage.setItem(SAT_STORAGE_KEY, $('sat').checked ? '1' : '0');
+  } catch (e) {}
+}
+
+// ===== 3. التنبيهات والتراجع =====
+function showToast(text, onUndo = null) {
+  clearTimeout(toastTimer);
+  undoCallback = typeof onUndo === 'function' ? onUndo : null;
+  $('msg').textContent = text;
+  $('undo').hidden = !undoCallback;
+  $('toast').hidden = false;
+  toastTimer = setTimeout(() => {
+    $('toast').hidden = true;
+    undoCallback = null;
+  }, 5000);
+}
+
+$('undo').onclick = () => {
+  if (!undoCallback) return;
+  const fn = undoCallback;
+  undoCallback = null;
+  clearTimeout(toastTimer);
+  $('toast').hidden = true;
+  fn();
+};
+
+// ===== 4. التنقل والعرض =====
+function createEl(tag, className = '', text = '') {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text) el.textContent = text;
+  return el;
+}
+
+function createPips(count) {
+  const pips = createEl('span', 'pips');
+  pips.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < count; i++) pips.append(document.createElement('i'));
+  return pips;
+}
+
+function setTab(tab) {
+  activeTab = tab;
+  $('view').hidden = tab !== 'view';
+  $('add').hidden = tab !== 'add';
+  $('backup').hidden = tab !== 'backup';
+
+  $('tabView').setAttribute('aria-pressed', tab === 'view');
+  $('tabAdd').setAttribute('aria-pressed', tab === 'add');
+  $('tabBackup').setAttribute('aria-pressed', tab === 'backup');
+
+  $('appMain').classList.toggle('wide', tab === 'view' && weekOverview);
+  if (tab === 'add') $('day').value = currentDay;
+}
+
+function setWeekOverview(active) {
+  weekOverview = active;
+  $('toggleWeek').setAttribute('aria-pressed', weekOverview);
+  $('toggleWeek').textContent = weekOverview ? 'الرجوع للعرض اليومي' : 'عرض الأسبوع كامل';
+  $('view').classList.toggle('overview-mode', weekOverview);
+  $('appMain').classList.toggle('wide', activeTab === 'view' && weekOverview);
+  render();
+}
+
+function renderWeekGrid() {
+  const startDay = $('sat').checked ? 0 : 1;
+  const cols = [];
+
+  for (let d = startDay; d < DAYS.length; d++) {
+    const dayItems = items.filter(x => x.day === d);
+    const totalCount = dayItems.reduce((sum, x) => sum + x.count, 0);
+
+    const col = createEl('article', 'day-col');
+    const head = createEl('div', 'day-col-head');
+    head.title = 'اضغط لعرض يوم ' + DAYS[d];
+    head.onclick = () => {
+      currentDay = d;
+      setWeekOverview(false);
+    };
+
+    head.append(
+      createEl('h3', '', DAYS[d]),
+      createEl('span', '', totalCount ? totalCount + ' حصص' : 'فاضي')
+    );
+    col.append(head);
+
+    if (dayItems.length) {
+      const ul = document.createElement('ul');
+      dayItems.forEach(item => {
+        const li = document.createElement('li');
+        li.append(
+          createPips(item.count),
+          createEl('span', 'name', item.name),
+          createEl('span', 'count', '×' + item.count)
+        );
+        ul.append(li);
+      });
+      col.append(ul);
+    } else {
+      col.append(createEl('p', 'col-empty', 'لا توجد حصص'));
+    }
+
+    cols.push(col);
+  }
+
+  $('weekGrid').replaceChildren(...cols);
+}
+
+function render() {
+  $('days').hidden = weekOverview;
+  $('dayHead').hidden = weekOverview;
+  $('list').hidden = weekOverview;
+  $('weekGrid').hidden = !weekOverview;
+
+  if (weekOverview) {
+    $('empty').hidden = true;
+    renderWeekGrid();
+    return;
+  }
+
+  [...$('days').children].forEach((btn, i) => btn.setAttribute('aria-pressed', i === currentDay));
+  const dayItems = items.filter(x => x.day === currentDay);
+
+  $('dayTitle').textContent = DAYS[currentDay];
+  $('total').textContent = 'الإجمالي: ' + dayItems.reduce((sum, x) => sum + x.count, 0);
+  $('empty').hidden = dayItems.length > 0;
+
+  $('list').replaceChildren(...dayItems.map(item => {
+    const li = document.createElement('li');
+    const delBtn = createEl('button', 'del', 'حذف');
+    delBtn.type = 'button';
+    delBtn.onclick = () => removeItem(item.id);
+
+    li.append(
+      createPips(item.count),
+      createEl('span', 'name', item.name),
+      createEl('span', 'count', 'الحصص: ' + item.count),
+      delBtn
+    );
+    return li;
+  }));
+}
+
+// ===== 5. إدارة المواد والأيام =====
+function removeItem(id) {
+  const index = items.findIndex(x => x.id === id);
+  if (index === -1) return;
+  const removedItem = items[index];
+  items.splice(index, 1);
+
+  if (saveItems()) {
+    render();
+    showToast('اتحذفت ' + removedItem.name, () => {
+      items.splice(index, 0, removedItem);
+      saveItems();
+      render();
+    });
+  } else {
+    render();
+  }
+}
+
+function applySaturday() {
+  const enabled = $('sat').checked;
+  $('days').children[0].hidden = !enabled;
+  $('days').classList.toggle('six', enabled);
+
+  if (enabled && $('day').options[0].value !== '0') {
+    $('day').add(new Option(DAYS[0], 0), 0);
+  }
+  if (!enabled && $('day').options[0].value === '0') {
+    $('day').remove(0);
+  }
+  if (!enabled && currentDay === 0) {
+    currentDay = 1;
+  }
+  render();
+}
+
+$('add').onsubmit = e => {
+  e.preventDefault();
+  const name = $('name').value.trim();
+  const count = Number($('count').value);
+  if (!name) return showToast('اكتب اسم المادة');
+
+  currentDay = Number($('day').value);
+  items.push({ id: Date.now(), day: currentDay, name, count });
+  const ok = saveItems();
+  render();
+
+  $('name').value = '';
+  $('count').value = '';
+  $('name').focus();
+  if (ok) showToast('اتضافت ' + name + ' يوم ' + DAYS[currentDay]);
+};
+
+$('sat').onchange = () => {
+  saveSaturdayPref();
+  applySaturday();
+};
+
+$('toggleWeek').onclick = () => setWeekOverview(!weekOverview);
+
+// ===== 6. النسخة الاحتياطية (تصدير واستيراد JSON) =====
+function sanitizeItems(rawList) {
+  if (!Array.isArray(rawList)) return null;
+  return rawList
+    .map((x, idx) => {
+      const day = Number(x && x.day);
+      const count = Number(x && x.count);
+      const name = String((x && x.name) || '').trim().slice(0, 40);
+      const validDay = Number.isInteger(day) && day >= 0 && day < DAYS.length;
+      const validCount = Number.isInteger(count) && count >= 1 && count <= 12;
+      if (!validDay || !validCount || !name) return null;
+
+      const rawId = x && x.id;
+      const id = (typeof rawId === 'number' || typeof rawId === 'string') && String(rawId).trim()
+        ? rawId
+        : Date.now() + idx;
+      return { id, day, name, count };
+    })
+    .filter(Boolean);
+}
+
+$('exportJson').onclick = () => {
+  const payload = {
+    app: 'classSchedule',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    saturday: $('sat').checked,
+    items
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'جدول-الحصص-نسخة-احتياطية.json';
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('تم تحميل ملف النسخة الاحتياطية');
+};
+
+$('importJsonBtn').onclick = () => $('importJsonFile').click();
+
+$('importJsonFile').onchange = async () => {
+  const file = $('importJsonFile').files && $('importJsonFile').files[0];
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    const rawItems = Array.isArray(parsed) ? parsed : parsed && parsed.items;
+    const cleaned = sanitizeItems(rawItems);
+
+    if (!cleaned) {
+      showToast('ملف JSON غير صالح أو تنسيقه غير متوافق');
+      return;
+    }
+
+    const prevItems = items.slice();
+    const prevSat = $('sat').checked;
+    const prevDay = currentDay;
+
+    items = cleaned;
+    if (parsed && !Array.isArray(parsed) && typeof parsed.saturday === 'boolean') {
+      $('sat').checked = parsed.saturday;
+      saveSaturdayPref();
+    }
+
+    saveItems();
+    if (!items.some(x => x.day === currentDay) && items.length > 0) {
+      currentDay = items[0].day;
+    }
+    applySaturday();
+    setTab('view');
+
+    showToast('تم استيراد ' + items.length + ' مادة', () => {
+      items = prevItems;
+      $('sat').checked = prevSat;
+      currentDay = prevDay;
+      saveSaturdayPref();
+      saveItems();
+      applySaturday();
+    });
+  } catch (e) {
+    showToast('تعذر قراءة ملف JSON، تأكد أنه ملف صحيح');
+  } finally {
+    $('importJsonFile').value = '';
+  }
+};
+
+// ===== 7. التهيئة والتشغيل =====
+DAYS.forEach((day, i) => {
+  const btn = createEl('button', '', day);
+  btn.type = 'button';
+  btn.onclick = () => {
+    currentDay = i;
+    render();
+  };
+  $('days').append(btn);
+  $('day').add(new Option(day, i));
+});
+
+$('tabView').onclick = () => setTab('view');
+$('tabAdd').onclick = () => setTab('add');
+$('tabBackup').onclick = () => setTab('backup');
+
+applySaturday();
+setTab('view');
+</script>
+</body>
+</html>
